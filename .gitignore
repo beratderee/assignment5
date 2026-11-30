@@ -1,0 +1,9 @@
+node_modules
+dist
+*.db
+*.db-journal
+.env
+*.db-wal
+*.db-shm
+uploads/
+curl_output.txt
