@@ -1037,7 +1037,16 @@ File: `.github/workflows/ci.yml`. Every push and pull request runs `deno fmt --c
 `deno lint`, `deno task check` and `deno task test` on a fresh Ubuntu machine that only
 has Deno, so it also proves the project runs without my `.env` or database.
 
-TODO: link to a green run and to a red run.
+Runs on GitHub Actions:
+
+- Green run (all four steps pass):
+  https://github.com/beratderee/assignment5/actions/runs/46596827272
+- Red run: on the branch `ci-red-demo` I changed `tests/health_test.ts` to expect `201`
+  from `/health` on purpose. fmt, lint and check passed and the step `deno task test`
+  failed (actual 200, expected 201):
+  https://github.com/beratderee/assignment5/actions/runs/46597399281
+- Then I changed the test back to `200` in the next commit, so the branch was green again,
+  and merged it into `main`.
 
 ### Bonus 19: Deploy
 
@@ -1049,4 +1058,11 @@ TODO.
 
 Bonus 20: Git repository.
 
-TODO: link.
+Repository: https://github.com/beratderee/assignment5 (public, as the instructor asked).
+
+- `.gitignore` leaves out `.env`, every `*.db` (and the `-wal`/`-shm` files),
+  `node_modules` and `uploads/`.
+- `git clone` and then `deno task test` passes on a machine that has only Deno; the CI run
+  above does exactly that on a fresh Ubuntu machine.
+- The history is in steps: the main code on 30 November, then CI, Docker and deploy on the
+  following days, each in its own commit.
