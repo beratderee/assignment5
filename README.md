@@ -1109,7 +1109,57 @@ Runs on GitHub Actions:
 
 Bonus 19: Deploy.
 
-TODO.
+**Status: not deployed.** I prepared the code and the database, but Deno Deploy no longer
+accepts new accounts, so I could not create the application. Below is what I did and what
+happened.
+
+What I did (2 December):
+
+1. **A hosted database.** A file database cannot live on Deno Deploy, because its disk is
+   not kept. So I created a libSQL database on Turso (free plan), region Frankfurt:
+   `libsql://tasks-beratderee.aws-eu-central-1.turso.io`. The token is not in Git or in
+   this README.
+2. **The code reads the URL and the token from the environment.** I added
+   `DATABASE_AUTH_TOKEN` to `src/config.ts` (optional, so a local file still needs
+   nothing). `src/main.ts` passes it to `createDbPool`, which passes it to
+   `createClient({ url, authToken })` in `src/db.ts`. `.env.example` lists it as a comment
+   only.
+3. **A problem I saw before it happened.** `createDbPool` (Bonus 6) sends
+   `PRAGMA journal_mode = WAL`, `busy_timeout` and `foreign_keys` to every new connection.
+   These are settings for a SQLite _file_ on my disk; a hosted database manages its own
+   journal and locking. The new `isLocalFile()` in `src/db.ts` checks `client.protocol`
+   (`"file"` for a file, `"http"` for `libsql://` and `https://`) and the PRAGMAs are only
+   sent for a file.
+4. **Tests** (`tests/infra_test.ts`, names start with `Bonus 19:`): a Turso URL is seen as
+   hosted and a file as local (the libSQL client does not connect until the first query,
+   so the test needs no network), and the token is read from the environment. All 62 tests
+   pass, also on CI.
+5. **Deploy.** I generated a JWT secret with `openssl rand -hex 32` (in production the
+   server refuses a short or default secret, Bonus 11) and ran:
+
+```
+$ deno deploy create
+Visit https://console.deno.com/auth?code=... to authorize deploying your project.
+```
+
+The plan was: source = this GitHub repository (so `.env` and `tasks.db` on my laptop are
+never uploaded and every push deploys again), entrypoint `src/main.ts`, and in the
+dashboard the variables `DATABASE_URL`, `DATABASE_AUTH_TOKEN`, `JWT_SECRET` and
+`APP_ENV=production`.
+
+What went wrong: after signing in with GitHub, console.deno.com showed
+
+```
+New signups are closed
+Deno Deploy is winding down and will shut down in April 2027. We are no longer taking
+on new customers, so it is not possible to create a new organization.
+```
+
+Only members invited to an existing organization can still use it, so the CLI could not go
+further. What is ready for a deploy on any account that still works: the database, the
+code and the variables above; the remaining steps would be `deno deploy create`, setting
+the four variables, `deno deploy --prod`, and the curl commands for `/health`, register
+and login against the public URL.
 
 ### Bonus 20: Git repository
 
