@@ -1027,7 +1027,64 @@ curl -s -i -X POST localhost:8000/auth/register -H 'content-type: application/js
 docker image ls tasks-api
 ```
 
-TODO: real output of the commands above.
+Real run (2 December, Docker Desktop on my Mac):
+
+```
+$ docker volume create tasksdata
+tasksdata
+$ docker run -d --rm --name tasks -p 8000:8000 -v tasksdata:/data tasks-api
+0e50be1dea766ae80f75c753df5d97cbbb72e12850ac34a9bb1da8b76a042809
+$ curl -s -i -X POST localhost:8000/auth/register -H 'content-type: application/json' -d '{"email":"docker@example.com","password":"long-password"}'
+HTTP/1.1 201 Created
+content-type: application/json
+x-request-id: ec9ac4a0-2cb3-4fd3-92b0-3d1d77e83e62
+
+{"id":1,"email":"docker@example.com"}
+$ docker stop tasks
+tasks
+$ docker run -d --rm --name tasks -p 8000:8000 -v tasksdata:/data tasks-api
+c8511c74c5e8a146fff4e4285c20f66baa400728d59bea283ff4aed617300183
+$ curl -s -i -X POST localhost:8000/auth/register -H 'content-type: application/json' -d '{"email":"docker@example.com","password":"long-password"}'
+HTTP/1.1 409 Conflict
+content-type: application/json
+x-request-id: ea1ec97a-26e6-4f33-a069-3fdbf77c80dc
+
+{"error":"email already registered"}
+$ docker exec tasks whoami
+deno
+$ docker exec tasks ls /data
+kv.sqlite3
+kv.sqlite3-shm
+kv.sqlite3-wal
+tasks.db
+tasks.db-shm
+tasks.db-wal
+$ docker logs tasks
+{"msg":"starting","env":"development","port":8000,"poolSize":4}
+Listening on http://0.0.0.0:8000/ (http://localhost:8000/)
+{"time":"2026-12-02T17:53:16.284Z","requestId":"ea1ec97a-26e6-4f33-a069-3fdbf77c80dc","method":"POST","path":"/auth/register","status":409,"ms":6}
+$ docker image ls tasks-api
+IMAGE              ID             DISK USAGE   CONTENT SIZE
+tasks-api:latest   ef4855f3bfc3        429MB          105MB
+```
+
+The second container is a new one, but the same email gives 409: the user was kept in the
+`tasksdata` volume. The app runs as `deno`, not root.
+
+**Image size.** 429 MB on disk (105 MB compressed). About 100 MB is the Deno binary and
+104 MB the npm packages. The packages include `drizzle-kit` and `esbuild` (about 38 MB),
+which are only needed to _generate_ migrations on my laptop, never at run time. Moving
+them out of the image (a separate deno.json for the container, or `deno compile` into one
+binary on a slim base image) would make it smaller. What I already did: `.dockerignore`
+keeps ui, tests, scripts and the local databases out of the build, and the packages are
+cached in their own layer before `src/` is copied, so after a code change Docker reuses
+that layer (`CACHED` in the build log) and downloads nothing.
+
+**A problem I found.** The first run printed
+`Download https://registry.npmjs.org/drizzle-orm` in `docker logs` at every start: the
+container went to the internet although the packages were already in the image. With
+`--cached-only` in `CMD` Deno uses only the cache, and that line is gone (the log above is
+from after the fix).
 
 ### Bonus 18: Continuous integration
 

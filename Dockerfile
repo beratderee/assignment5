@@ -31,5 +31,6 @@ EXPOSE 8000
 # --allow-write write the database, the uploads and the KV file in /data
 # --allow-ffi   the libSQL client loads a native library to talk to SQLite
 # --allow-sys   the libSQL client asks the OS which platform it runs on
+# --cached-only use only the packages cached in the image: no download at start
 # The unstable KV and cron APIs are switched on by "unstable" in deno.json.
-CMD ["run", "--allow-net", "--allow-env", "--allow-read", "--allow-write", "--allow-ffi", "--allow-sys", "src/main.ts"]
+CMD ["run", "--cached-only", "--allow-net", "--allow-env", "--allow-read", "--allow-write", "--allow-ffi", "--allow-sys", "src/main.ts"]
