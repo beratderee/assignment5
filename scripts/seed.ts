@@ -10,7 +10,7 @@ if (config.APP_ENV === "production") {
   Deno.exit(1);
 }
 
-const db = createDb(config.DATABASE_URL);
+const db = createDb(config.DATABASE_URL, { authToken: config.DATABASE_AUTH_TOKEN });
 await migrate(db);
 const added = await seed(db);
 db.client.close();

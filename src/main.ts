@@ -17,7 +17,10 @@ try {
 }
 
 // Bonus 6: POOL_SIZE connections to the same SQLite file (WAL + busy_timeout).
-const pool = await createDbPool(config.DATABASE_URL, config.POOL_SIZE);
+// Bonus 19: on Deno Deploy DATABASE_URL is a Turso libsql:// URL with its token.
+const pool = await createDbPool(config.DATABASE_URL, config.POOL_SIZE, {
+  authToken: config.DATABASE_AUTH_TOKEN,
+});
 // Bonus 1: run the migration files once, on one connection, before serving.
 const db = await pool.use(async (conn) => {
   await migrate(conn);

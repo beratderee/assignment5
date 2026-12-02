@@ -9,17 +9,28 @@ export type Db = ReturnType<typeof createDb>;
 export type DbOptions = {
   /** Bonus 3: called with every SQL statement Drizzle sends, to count queries. */
   onQuery?: (sql: string) => void;
+  /** Bonus 19: the token of a hosted libSQL database (Turso). Not needed for a file. */
+  authToken?: string;
 };
 
 /** Open a database. Tests pass "file::memory:" or a temporary file. */
 export function createDb(url: string, options: DbOptions = {}) {
-  const client = createClient({ url });
+  const client = createClient({ url, authToken: options.authToken });
   const onQuery = options.onQuery;
   const db = drizzle(client, {
     schema,
     logger: onQuery ? { logQuery: (query) => onQuery(query) } : false,
   });
   return { db, client };
+}
+
+/**
+ * Bonus 19: true for a SQLite file on this machine, false for a hosted libSQL database
+ * (libsql:// or https://, for example Turso). The PRAGMAs below only make sense for a
+ * local file: a hosted database manages its own journal, locking and settings.
+ */
+export function isLocalFile(client: Db["client"]) {
+  return client.protocol === "file";
 }
 
 /** Bonus 1: the SQL files that `deno task db:generate` writes from schema.ts. */
@@ -32,7 +43,7 @@ export const MIGRATIONS_FOLDER = "./drizzle";
  * (Before Bonus 1 this function held hand-written CREATE TABLE statements.)
  */
 export async function migrate({ db, client }: Db) {
-  await client.execute("PRAGMA foreign_keys = ON;");
+  if (isLocalFile(client)) await client.execute("PRAGMA foreign_keys = ON;");
   await refuseOldDatabase(client);
   await runMigrations(db, { migrationsFolder: MIGRATIONS_FOLDER });
 }

@@ -1,6 +1,6 @@
 // Berat Dere - 2023502168
 // Bonus 6 (option B): a connection pool written by hand, used on SQLite.
-import { createDb, type Db, type DbOptions } from "./db.ts";
+import { createDb, type Db, type DbOptions, isLocalFile } from "./db.ts";
 
 /**
  * A fixed set of items (here: database connections) that are lent out one at a time.
@@ -61,9 +61,11 @@ export async function createDbPool(
   const connections: Db[] = [];
   for (let i = 0; i < count; i++) {
     const conn = createDb(url, options);
-    await conn.client.execute("PRAGMA journal_mode = WAL");
-    await conn.client.execute("PRAGMA busy_timeout = 5000");
-    await conn.client.execute("PRAGMA foreign_keys = ON");
+    if (isLocalFile(conn.client)) {
+      await conn.client.execute("PRAGMA journal_mode = WAL");
+      await conn.client.execute("PRAGMA busy_timeout = 5000");
+      await conn.client.execute("PRAGMA foreign_keys = ON");
+    }
     connections.push(conn);
   }
   return new Pool(connections);

@@ -1,8 +1,10 @@
 // Berat Dere - 2023502168
-// Tests for Bonus 1 (Drizzle Kit migrations) and Bonus 6 (own connection pool).
+// Tests for Bonus 1 (Drizzle Kit migrations), Bonus 6 (own connection pool) and
+// Bonus 19 (a hosted Turso database).
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { getTableColumns, getTableName } from "drizzle-orm";
-import { createDb, migrate } from "../src/db.ts";
+import { createDb, isLocalFile, migrate } from "../src/db.ts";
+import { loadConfig } from "../src/config.ts";
 import { createDbPool, Pool } from "../src/pool.ts";
 import { tasks, users } from "../src/schema.ts";
 import { freshSetup, jsonRequest, registerAndLogin } from "./helpers.ts";
@@ -171,4 +173,24 @@ Deno.test("Bonus 1: a database made before migrations is refused with a clear me
   await old.client.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT)");
   await assertRejects(() => migrate(old), Error, "created before the migration files");
   old.client.close();
+});
+
+// ---------- Bonus 19: Deploy with a hosted libSQL database (Turso) ----------
+
+Deno.test("Bonus 19: a Turso URL is treated as hosted, a file as local (no network used)", () => {
+  const hosted = createDb("libsql://my-db-example.turso.io", { authToken: "t" });
+  const local = createDb("file::memory:");
+  assertEquals(isLocalFile(hosted.client), false); // so no PRAGMA is sent to Turso
+  assertEquals(isLocalFile(local.client), true);
+  hosted.client.close();
+  local.client.close();
+});
+
+Deno.test("Bonus 19: the database token comes only from the environment", () => {
+  const withToken = loadConfig({
+    DATABASE_URL: "libsql://my-db-example.turso.io",
+    DATABASE_AUTH_TOKEN: "secret-token",
+  });
+  assertEquals(withToken.DATABASE_AUTH_TOKEN, "secret-token");
+  assertEquals(loadConfig({}).DATABASE_AUTH_TOKEN, undefined); // a local file needs none
 });
